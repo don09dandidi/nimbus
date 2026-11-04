@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 @import 'tailwindcss';
 
 @theme inline {
@@ -85,4 +84,37 @@ body {
 
 .scrollbar-hidden::-webkit-scrollbar {
   display: none;
+}
+
+/* ===== temă întunecată =====
+   Paginile folosesc clase Tailwind din scala "slate"; în Tailwind 4 acestea citesc variabile CSS
+   (--color-slate-*), deci tema întunecată inversează scala o singură dată, aici, fără clase dark: în fiecare componentă. */
+html.dark {
+  color-scheme: dark;
+  --color-slate-50: #0b1220;
+  --color-slate-100: #1e293b;
+  --color-slate-200: #334155;
+  --color-slate-300: #475569;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #a3b1c6;
+  --color-slate-600: #cbd5e1;
+  --color-slate-700: #e2e8f0;
+  --color-slate-800: #f1f5f9;
+  --color-slate-900: #f8fafc;
+  --color-blue-50: #172554;
+  --color-blue-100: #1e3a8a;
+  --color-blue-200: #1e40af;
+  --color-amber-50: #422006;
+  --color-emerald-50: #052e16;
+  --color-red-50: #450a0a;
+  --color-red-100: #7f1d1d;
+  --background: #0b1220;
+  --foreground: #f1f5f9;
+  --border: #334155;
+}
+html.dark .bg-white {
+  background-color: #111a2e;
+}
+html.dark body {
+  background-color: #0b1220;
 }

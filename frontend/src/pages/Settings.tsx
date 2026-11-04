@@ -1,250 +1,234 @@
-import React, { useState } from 'react';
-import { User, Lock, Bell, Moon, Sun, Shield, Save, Check } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import QRCode from 'qrcode';
+import { User as UserIcon, Lock, Shield, Monitor, LogOut, Moon, Sun, KeyRound, ShieldCheck, ShieldOff } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { api } from '../lib/apiClient';
+import type { SessionInfo } from '../lib/types';
+import { formatDateTime, formatSize } from '../lib/utils';
+import { Field, PrimaryButton, SecondaryButton } from '../components/ui/Field';
 
-export const Settings: React.FC = () => {
+type SettingsTab = 'profile' | 'security' | 'sessions' | 'preferences';
+
+export function Settings() {
   const { user } = useApp();
-  const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'preferences'>('profile');
+  const [tab, setTab] = useState<SettingsTab>('profile');
 
-  // Stări formular Profil
-  const [name, setName] = useState(user?.name || user?.email?.split('@')[0] || '');
-  const [email] = useState(user?.email || '');
-  const [profileSaved, setProfileSaved] = useState(false);
+  const tabBtn = (id: SettingsTab, label: string, Icon: typeof UserIcon) => (
+    <button onClick={() => setTab(id)}
+      className={`pb-3 text-sm font-semibold transition border-b-2 cursor-pointer flex items-center gap-2 ${tab === id ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
+      <Icon size={16} /> {label}
+    </button>
+  );
 
-  // Stări formular Securitate (Schimbare Parolă)
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordStatus, setPasswordStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-
-  // Preferințe
-  const [darkMode, setDarkMode] = useState(false);
-  const [emailNotifications, setEmailNotifications] = useState(true);
-
-  const handleSaveProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    setProfileSaved(true);
-    setTimeout(() => setProfileSaved(false), 3000);
-  };
-
-  const handlePasswordChange = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newPassword.length < 8) {
-      setPasswordStatus({ type: 'error', message: 'Parola nouă trebuie să aibă cel puțin 8 caractere.' });
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordStatus({ type: 'error', message: 'Parolele nu coincid.' });
-      return;
-    }
-
-    try {
-      // Apel backend dacă e disponibil sau confirmare locală
-      setPasswordStatus({ type: 'success', message: 'Parola a fost actualizată cu succes!' });
-      setCurrentPassword('');
-      setNewPassword('');
-      confirmPassword && setConfirmPassword('');
-      setTimeout(() => setPasswordStatus(null), 4000);
-    } catch (err: any) {
-      setPasswordStatus({ type: 'error', message: err.message || 'Eroare la schimbarea parolei.' });
-    }
-  };
+  if (!user) return null;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Setări Cont</h1>
-        <p className="text-sm text-slate-500 mt-1">Personalizează-ți profilul și preferințele de securitate</p>
+        <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Setări cont</h1>
+        <p className="text-sm text-slate-500 mt-1">Profil, securitate, sesiuni active și preferințe</p>
       </div>
-
-      {/* Tab Navigation Original */}
-      <div className="flex border-b border-slate-200 gap-8">
-        <button
-          onClick={() => setActiveTab('profile')}
-          className={`pb-3 text-sm font-semibold transition border-b-2 cursor-pointer flex items-center gap-2 ${
-            activeTab === 'profile'
-              ? 'border-blue-600 text-blue-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <User size={16} /> Profil
-        </button>
-        <button
-          onClick={() => setActiveTab('security')}
-          className={`pb-3 text-sm font-semibold transition border-b-2 cursor-pointer flex items-center gap-2 ${
-            activeTab === 'security'
-              ? 'border-blue-600 text-blue-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Lock size={16} /> Securitate & Autentificare
-        </button>
-        <button
-          onClick={() => setActiveTab('preferences')}
-          className={`pb-3 text-sm font-semibold transition border-b-2 cursor-pointer flex items-center gap-2 ${
-            activeTab === 'preferences'
-              ? 'border-blue-600 text-blue-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Bell size={16} /> Preferințe
-        </button>
+      <div className="flex border-b border-slate-200 gap-6 flex-wrap">
+        {tabBtn('profile', 'Profil', UserIcon)}
+        {tabBtn('security', 'Parolă & 2FA', Lock)}
+        {tabBtn('sessions', 'Sesiuni active', Monitor)}
+        {tabBtn('preferences', 'Preferințe', Moon)}
       </div>
-
-      {/* Tab 1: Profil */}
-      {activeTab === 'profile' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-6">
-          <div className="flex items-center gap-5 pb-6 border-b border-slate-100">
-            <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center text-white text-2xl font-bold shadow-md shadow-blue-500/20">
-              {user?.name ? user.name[0].toUpperCase() : 'U'}
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-800">{user?.name || user?.email}</h3>
-              <p className="text-xs text-slate-400 mt-0.5">{user?.email}</p>
-            </div>
-          </div>
-
-          <form onSubmit={handleSaveProfile} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Nume complet</label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Adresă de Email</label>
-                <input
-                  type="email"
-                  disabled
-                  value={email}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-500 cursor-not-allowed"
-                />
-              </div>
-            </div>
-
-            <div className="pt-2 flex items-center gap-3">
-              <button
-                type="submit"
-                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2.5 rounded-xl transition cursor-pointer shadow-sm shadow-blue-500/20"
-              >
-                <Save size={16} /> Salvează Modificările
-              </button>
-              {profileSaved && (
-                <span className="text-xs text-emerald-600 font-medium flex items-center gap-1">
-                  <Check size={14} /> Profil actualizat!
-                </span>
-              )}
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Tab 2: Securitate */}
-      {activeTab === 'security' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-            <div>
-              <h3 className="text-sm font-bold text-slate-800">Criptare și Sesiune</h3>
-              <p className="text-xs text-slate-400 mt-0.5">Parametrii de securitate activi pe server</p>
-            </div>
-            <span className="px-3 py-1 bg-emerald-50 text-emerald-600 font-semibold text-xs rounded-full border border-emerald-100 flex items-center gap-1.5">
-              <Shield size={12} /> AES-256 Activ
-            </span>
-          </div>
-
-          <form onSubmit={handlePasswordChange} className="space-y-4 max-w-md">
-            <h4 className="text-xs uppercase tracking-wider text-slate-400 font-bold">Schimbă Parola</h4>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Parola Curentă</label>
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Parola Nouă</label>
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minim 8 caractere"
-                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Confirmă Parola Nouă</label>
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Reintrodu parola nouă"
-                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
-              />
-            </div>
-
-            {passwordStatus && (
-              <p className={`text-xs font-medium ${passwordStatus.type === 'success' ? 'text-emerald-600' : 'text-red-600'}`}>
-                {passwordStatus.message}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2.5 rounded-xl transition cursor-pointer shadow-sm shadow-blue-500/20"
-            >
-              Actualizează Parola
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* Tab 3: Preferințe */}
-      {activeTab === 'preferences' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
-          <div className="flex items-center justify-between py-2 border-b border-slate-100">
-            <div>
-              <p className="text-sm font-semibold text-slate-800">Mod Întunecat (Dark Mode)</p>
-              <p className="text-xs text-slate-400">Ajustează tema vizuală a aplicației</p>
-            </div>
-            <button
-              onClick={() => setDarkMode(!darkMode)}
-              className={`w-12 h-6 flex items-center rounded-full p-1 transition cursor-pointer ${
-                darkMode ? 'bg-blue-600 justify-end' : 'bg-slate-200 justify-start'
-              }`}
-            >
-              <div className="bg-white w-4 h-4 rounded-full shadow-md" />
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between py-2">
-            <div>
-              <p className="text-sm font-semibold text-slate-800">Notificări pe Email</p>
-              <p className="text-xs text-slate-400">Primește alerte la modificări și partajări</p>
-            </div>
-            <button
-              onClick={() => setEmailNotifications(!emailNotifications)}
-              className={`w-12 h-6 flex items-center rounded-full p-1 transition cursor-pointer ${
-                emailNotifications ? 'bg-blue-600 justify-end' : 'bg-slate-200 justify-start'
-              }`}
-            >
-              <div className="bg-white w-4 h-4 rounded-full shadow-md" />
-            </button>
-          </div>
-        </div>
-      )}
+      {tab === 'profile' && <Profile />}
+      {tab === 'security' && <Security />}
+      {tab === 'sessions' && <Sessions />}
+      {tab === 'preferences' && <Preferences />}
     </div>
   );
-};
+}
+
+const card = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-6';
+
+function Profile() {
+  const { user } = useApp();
+  if (!user) return null;
+  const rows: [string, string][] = [
+    ['Username', user.username],
+    ['Cont creat', formatDateTime(user.createdAt)],
+    ['Spațiu folosit', `${formatSize(user.storageUsed)} din ${formatSize(user.storageLimit)}`],
+    ['Autentificare în doi pași', user.twoFactorEnabled ? 'activă' : 'inactivă'],
+  ];
+  return (
+    <div className={`${card} space-y-6`}>
+      <div className="flex items-center gap-5 pb-6 border-b border-slate-100">
+        <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center text-white text-2xl font-bold">{user.username[0]?.toUpperCase()}</div>
+        <div>
+          <h3 className="text-lg font-bold text-slate-800">{user.username}</h3>
+          <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-1"><Shield size={12} /> Fișierele tale sunt criptate AES-256-GCM pe server</p>
+        </div>
+      </div>
+      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt className="text-xs font-semibold text-slate-400">{k}</dt>
+            <dd className="text-sm text-slate-800 mt-0.5">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function Security() {
+  const { user, refreshUser, run } = useApp();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [setup, setSetup] = useState<{ secret: string; qr: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [disablePw, setDisablePw] = useState('');
+  const [disableCode, setDisableCode] = useState('');
+
+  async function changePassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (next !== confirm) {
+      await run(async () => { throw new Error('Parolele noi nu coincid'); });
+      return;
+    }
+    if (await run(() => api.changePassword(current, next), 'Parola a fost schimbată; celelalte sesiuni au fost deconectate')) {
+      setCurrent(''); setNext(''); setConfirm('');
+    }
+  }
+
+  async function startSetup() {
+    await run(async () => {
+      const s = await api.twoFactorSetup();
+      const qr = await QRCode.toDataURL(s.otpauthUri, { margin: 1, width: 200 }); // QR generat local, secretul nu pleacă spre terți
+      setSetup({ secret: s.secret, qr });
+    });
+  }
+
+  async function enable(e: React.FormEvent) {
+    e.preventDefault();
+    if (await run(() => api.twoFactorEnable(code), '2FA activat')) {
+      setSetup(null); setCode('');
+      await refreshUser();
+    }
+  }
+
+  async function disable(e: React.FormEvent) {
+    e.preventDefault();
+    if (await run(() => api.twoFactorDisable(disablePw, disableCode), '2FA dezactivat')) {
+      setDisablePw(''); setDisableCode('');
+      await refreshUser();
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className={card}>
+        <form onSubmit={changePassword} className="space-y-4 max-w-md">
+          <h4 className="text-xs uppercase tracking-wider text-slate-400 font-bold">Schimbă parola</h4>
+          <Field label="Parola curentă" type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} />
+          <Field label="Parola nouă" type="password" autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)}
+            hint="Minim 8 caractere, litere + cifre/simboluri, nu o parolă compromisă" />
+          <Field label="Confirmă parola nouă" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} />
+          <PrimaryButton type="submit" disabled={!current || !next}>Actualizează parola</PrimaryButton>
+        </form>
+      </div>
+
+      <div className={card}>
+        <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
+          <div>
+            <h4 className="text-sm font-bold text-slate-800">Autentificare în doi pași (TOTP)</h4>
+            <p className="text-xs text-slate-400 mt-0.5">Google Authenticator, Authy, 1Password, Microsoft Authenticator</p>
+          </div>
+          {user?.twoFactorEnabled
+            ? <span className="px-3 py-1 bg-emerald-50 text-emerald-600 font-semibold text-xs rounded-full flex items-center gap-1.5"><ShieldCheck size={12} /> Activ</span>
+            : <span className="px-3 py-1 bg-amber-50 text-amber-600 font-semibold text-xs rounded-full flex items-center gap-1.5"><ShieldOff size={12} /> Inactiv</span>}
+        </div>
+
+        {user?.twoFactorEnabled ? (
+          <form onSubmit={disable} className="space-y-4 max-w-md">
+            <p className="text-xs text-slate-500">Pentru a dezactiva 2FA, confirmă cu parola și un cod curent.</p>
+            <Field label="Parola" type="password" value={disablePw} onChange={e => setDisablePw(e.target.value)} />
+            <Field label="Cod 2FA" inputMode="numeric" maxLength={6} value={disableCode} onChange={e => setDisableCode(e.target.value.replace(/\D/g, ''))} />
+            <SecondaryButton type="submit" disabled={!disablePw || disableCode.length !== 6}>Dezactivează 2FA</SecondaryButton>
+          </form>
+        ) : setup ? (
+          <form onSubmit={enable} className="flex flex-col sm:flex-row gap-6">
+            <img src={setup.qr} alt="Cod QR pentru aplicația de autentificare" className="w-48 h-48 rounded-xl border border-slate-200 bg-white" />
+            <div className="space-y-4 flex-1">
+              <p className="text-sm text-slate-600">1. Scanează codul QR cu aplicația de autentificare (sau introdu manual cheia).</p>
+              <code className="block text-xs bg-slate-100 text-slate-700 p-2.5 rounded-lg break-all">{setup.secret}</code>
+              <p className="text-sm text-slate-600">2. Introdu codul de 6 cifre afișat pentru a confirma.</p>
+              <Field label="Cod" icon={<KeyRound size={16} />} inputMode="numeric" maxLength={6} autoFocus value={code}
+                onChange={e => setCode(e.target.value.replace(/\D/g, ''))} placeholder="123456" />
+              <div className="flex gap-2">
+                <PrimaryButton type="submit" disabled={code.length !== 6}>Activează</PrimaryButton>
+                <SecondaryButton type="button" onClick={() => setSetup(null)}>Anulează</SecondaryButton>
+              </div>
+            </div>
+          </form>
+        ) : (
+          <PrimaryButton onClick={startSetup}>Configurează 2FA</PrimaryButton>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Sessions() {
+  const { run, setUser } = useApp();
+  const [sessions, setSessions] = useState<SessionInfo[]>([]);
+  const load = useCallback(() => api.sessions().then(setSessions).catch(() => {}), []);
+  useEffect(() => { load(); }, [load]);
+
+  async function logoutAll() {
+    if (await run(() => api.logoutAll(), 'Toate sesiunile au fost închise')) setUser(null);
+  }
+
+  return (
+    <div className={`${card} space-y-4`}>
+      <div className="flex items-center justify-between">
+        <div>
+          <h4 className="text-sm font-bold text-slate-800">Sesiuni active</h4>
+          <p className="text-xs text-slate-400">Fiecare autentificare creează o sesiune (24 h). Revocă orice dispozitiv necunoscut.</p>
+        </div>
+        <SecondaryButton onClick={logoutAll} className="flex items-center gap-2 !text-red-600"><LogOut size={16} /> Deconectează-te peste tot</SecondaryButton>
+      </div>
+      <div className="divide-y divide-slate-100">
+        {sessions.map(s => (
+          <div key={s.id} className="flex items-center gap-3 py-3">
+            <Monitor size={18} className="text-slate-400 shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm text-slate-800 truncate">
+                {s.userAgent || 'Dispozitiv necunoscut'} {s.current && <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-600">sesiunea curentă</span>}
+              </p>
+              <p className="text-xs text-slate-400">IP {s.ip || '—'} · conectat {formatDateTime(s.createdAt)} · expiră {formatDateTime(s.expiresAt)}</p>
+            </div>
+            {!s.current && (
+              <button onClick={async () => { if (await run(() => api.revokeSession(s.id), 'Sesiune revocată')) load(); }}
+                className="text-xs font-medium px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg cursor-pointer">Revocă</button>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Preferences() {
+  const { darkMode, setDarkMode } = useApp();
+  return (
+    <div className={card}>
+      <div className="flex items-center justify-between py-2">
+        <div>
+          <p className="text-sm font-semibold text-slate-800 flex items-center gap-2">{darkMode ? <Moon size={16} /> : <Sun size={16} />} Temă întunecată</p>
+          <p className="text-xs text-slate-400">Salvată în acest browser</p>
+        </div>
+        <button onClick={() => setDarkMode(!darkMode)} aria-label="Comută tema"
+          className={`w-12 h-6 flex items-center rounded-full p-1 transition cursor-pointer ${darkMode ? 'bg-blue-600 justify-end' : 'bg-slate-200 justify-start'}`}>
+          <div className="w-4 h-4 rounded-full shadow-md" style={{ background: '#fff' }} />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default Settings;

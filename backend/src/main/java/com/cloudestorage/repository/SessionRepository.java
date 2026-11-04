@@ -2,94 +2,53 @@ package com.cloudestorage.repository;
 
 import com.cloudestorage.model.Session;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class SessionRepository {
 
-    public Session save(Session session) {
-        String sql = "INSERT INTO sessions (token, user_id, created_at, expires_at, revoked) VALUES (?, ?, ?, ?, ?)";
+    private static final String COLS = "id, token, user_id, created_at, expires_at, revoked, ip, user_agent";
 
-        try (Connection conn = Database.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+    private static Session map(ResultSet rs) throws SQLException {
+        return new Session(
+                rs.getLong("id"), rs.getString("token"), rs.getLong("user_id"),
+                Db.dt(rs, "created_at"), Db.dt(rs, "expires_at"),
+                rs.getInt("revoked") == 1, rs.getString("ip"), rs.getString("user_agent"));
+    }
 
-            stmt.setString(1, session.getToken());
-            stmt.setLong(2, session.getUserId());
-            stmt.setString(3, session.getCreatedAt().toString());
-            stmt.setString(4, session.getExpiresAt().toString());
-            stmt.setInt(5, session.isRevoked() ? 1 : 0);
-
-            stmt.executeUpdate();
-
-            try (ResultSet keys = stmt.getGeneratedKeys()) {
-                if (keys.next()) {
-                    return new Session(keys.getLong(1), session.getToken(), session.getUserId(),
-                            session.getCreatedAt(), session.getExpiresAt(), session.isRevoked());
-                }
-            }
-            return session;
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Eroare la salvarea sesiunii: " + e.getMessage(), e);
-        }
+    public Session save(Session s) {
+        long id = Db.insert(
+                "INSERT INTO sessions (token, user_id, created_at, expires_at, revoked, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                s.getToken(), s.getUserId(), s.getCreatedAt(), s.getExpiresAt(), s.isRevoked(), s.getIp(), s.getUserAgent());
+        return new Session(id, s.getToken(), s.getUserId(), s.getCreatedAt(), s.getExpiresAt(),
+                s.isRevoked(), s.getIp(), s.getUserAgent());
     }
 
     public Session findByToken(String token) {
-        String sql = "SELECT id, token, user_id, created_at, expires_at, revoked FROM sessions WHERE token = ?";
+        return Db.queryOne("SELECT " + COLS + " FROM sessions WHERE token = ?", SessionRepository::map, token);
+    }
 
-        try (Connection conn = Database.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setString(1, token);
-
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return new Session(
-                            rs.getLong("id"),
-                            rs.getString("token"),
-                            rs.getLong("user_id"),
-                            LocalDateTime.parse(rs.getString("created_at")),
-                            LocalDateTime.parse(rs.getString("expires_at")),
-                            rs.getInt("revoked") == 1
-                    );
-                }
-            }
-            return null;
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Eroare la căutarea sesiunii: " + e.getMessage(), e);
-        }
+    public List<Session> findActiveByUser(long userId) {
+        return Db.query("SELECT " + COLS + " FROM sessions WHERE user_id = ? AND revoked = 0 AND expires_at > ? ORDER BY created_at DESC",
+                SessionRepository::map, userId, LocalDateTime.now());
     }
 
     public void revokeAllForUser(long userId) {
-        String sql = "UPDATE sessions SET revoked = 1 WHERE user_id = ?";
+        Db.update("UPDATE sessions SET revoked = 1 WHERE user_id = ?", userId);
+    }
 
-        try (Connection conn = Database.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setLong(1, userId);
-            stmt.executeUpdate();
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Eroare la revocarea sesiunilor: " + e.getMessage(), e);
-        }
+    // revocă toate sesiunile userului în afară de cea indicată (după schimbarea parolei)
+    public void revokeAllExcept(long userId, String keepToken) {
+        Db.update("UPDATE sessions SET revoked = 1 WHERE user_id = ? AND token <> ?", userId, keepToken);
     }
 
     public void revokeByToken(String token) {
-        String sql = "UPDATE sessions SET revoked = 1 WHERE token = ?";
+        Db.update("UPDATE sessions SET revoked = 1 WHERE token = ?", token);
+    }
 
-        try (Connection conn = Database.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setString(1, token);
-            stmt.executeUpdate();
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Eroare la revocarea sesiunii: " + e.getMessage(), e);
-        }
+    public boolean revokeById(long userId, long sessionId) {
+        return Db.update("UPDATE sessions SET revoked = 1 WHERE id = ? AND user_id = ?", sessionId, userId) > 0;
     }
 }

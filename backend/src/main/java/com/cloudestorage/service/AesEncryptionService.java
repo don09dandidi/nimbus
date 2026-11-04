@@ -27,7 +27,7 @@ public class AesEncryptionService implements EncryptionService {
     private static final String ALGORITHM = "AES/GCM/NoPadding";
     private static final int GCM_TAG_LENGTH_BITS = 128;
     private static final int IV_LENGTH_BYTES = 12;
-    private static final String KEY_FILE_PATH = "data/master.key";
+    private static final String KEY_FILE_PATH = com.cloudestorage.repository.Database.DATA_DIR + "/master.key";
 
     private final SecretKey key;
     private final SecureRandom random = new SecureRandom();
@@ -92,11 +92,21 @@ public class AesEncryptionService implements EncryptionService {
 
             Files.createDirectories(keyPath.getParent());
             Files.writeString(keyPath, Base64.getEncoder().encodeToString(newKey.getEncoded()));
+            restrictPermissions(keyPath);
 
             return newKey;
 
         } catch (IOException | NoSuchAlgorithmException e) {
             throw new RuntimeException("Eroare la inițializarea cheii de criptare: " + e.getMessage(), e);
+        }
+    }
+
+    // cheia master e lizibilă doar de proprietar (chmod 600) pe sisteme POSIX
+    private static void restrictPermissions(Path path) {
+        try {
+            Files.setPosixFilePermissions(path, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+        } catch (UnsupportedOperationException | IOException e) {
+            // sistem de fișiere fără permisiuni POSIX (ex. Windows) — ignorat
         }
     }
 }

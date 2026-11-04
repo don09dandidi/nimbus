@@ -11,9 +11,11 @@ public class FileRecord {
     private final String contentType;
     private final LocalDateTime uploadedAt;
     private final LocalDateTime deletedAt;
+    private final Long folderId;
 
     public FileRecord(Long id, long ownerId, String originalFilename, String storedFilename,
-                       long fileSize, String contentType, LocalDateTime uploadedAt, LocalDateTime deletedAt) {
+                      long fileSize, String contentType, LocalDateTime uploadedAt,
+                      LocalDateTime deletedAt, Long folderId) {
         this.id = id;
         this.ownerId = ownerId;
         this.originalFilename = originalFilename;
@@ -22,6 +24,7 @@ public class FileRecord {
         this.contentType = contentType;
         this.uploadedAt = uploadedAt;
         this.deletedAt = deletedAt;
+        this.folderId = folderId;
     }
 
     public Long getId() { return id; }
@@ -32,4 +35,5 @@ public class FileRecord {
     public String getContentType() { return contentType; }
     public LocalDateTime getUploadedAt() { return uploadedAt; }
     public LocalDateTime getDeletedAt() { return deletedAt; }
+    public Long getFolderId() { return folderId; }
 }

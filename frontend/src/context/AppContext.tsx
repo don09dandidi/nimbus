@@ -1,164 +1,167 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { User, FileItem } from '../lib/types';
-import { apiClient, SharedItem } from '../lib/apiClient';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import type { User, FileItem, AppNotification } from '../lib/types';
+import { api } from '../lib/apiClient';
+
+export interface Toast {
+  id: number;
+  text: string;
+  kind: 'success' | 'error';
+}
+
+export interface UploadTask {
+  id: number;
+  name: string;
+  progress: number;
+  status: 'uploading' | 'done' | 'error';
+  error?: string;
+}
 
 interface AppContextType {
   user: User | null;
-  files: FileItem[];
-  trashFiles: FileItem[];
-  sharedFiles: SharedItem[];
-  currentFolderId: string | null;
-  setCurrentFolderId: (id: string | null) => void;
   isLoading: boolean;
-  login: (user: User) => void;
-  logout: () => Promise<void>;
+  items: FileItem[];
+  trash: FileItem[];
+  notifications: AppNotification[];
+  unread: number;
+  toasts: Toast[];
+  uploads: UploadTask[];
+  darkMode: boolean;
+  setDarkMode: (v: boolean) => void;
+  setUser: (u: User | null) => void;
+  refreshUser: () => Promise<void>;
   refreshFiles: () => Promise<void>;
-  uploadFile: (file: File) => Promise<void>;
-  createFolder: (name: string) => Promise<void>;
-  deleteFile: (file: FileItem) => Promise<void>;
-  restoreFile: (id: string) => Promise<void>;
-  permanentDeleteFile: (id: string) => Promise<void>;
-  moveFile: (fileId: string, folderId: string | null) => Promise<void>;
-  shareFile: (file: FileItem, email: string) => Promise<void>;
-  unshareFile: (fileId: string) => Promise<void>;
+  refreshTrash: () => Promise<void>;
+  refreshNotifications: () => Promise<void>;
+  logout: () => Promise<void>;
+  notify: (text: string, kind?: Toast['kind']) => void;
+  uploadFiles: (files: File[], folderId: number | null) => Promise<void>;
+  dismissUpload: (id: number) => void;
+  run: (fn: () => Promise<unknown>, success?: string) => Promise<boolean>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [files, setFiles] = useState<FileItem[]>([]);
-  const [trashFiles, setTrashFiles] = useState<FileItem[]>([]);
-  const [sharedFiles, setSharedFiles] = useState<SharedItem[]>([]);
-  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+const THEME_KEY = 'cloudestorage-theme';
 
-  const initAuth = async () => {
-    try {
-      setUser(await apiClient.getCurrentUser());
-    } catch {
-      setUser(null);
-    }
-    setIsLoading(false);
-  };
+function readTheme(): boolean {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'dark';
+  } catch {
+    return false;
+  }
+}
+
+let seq = 1;
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [items, setItems] = useState<FileItem[]>([]);
+  const [trash, setTrash] = useState<FileItem[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [uploads, setUploads] = useState<UploadTask[]>([]);
+  const [darkMode, setDarkModeState] = useState<boolean>(readTheme);
 
   useEffect(() => {
-    initAuth();
+    document.documentElement.classList.toggle('dark', darkMode);
+  }, [darkMode]);
+
+  const setDarkMode = (v: boolean) => {
+    setDarkModeState(v);
+    try { localStorage.setItem(THEME_KEY, v ? 'dark' : 'light'); } catch { /* stocare indisponibilă */ }
+  };
+
+  const notify = useCallback((text: string, kind: Toast['kind'] = 'success') => {
+    const id = seq++;
+    setToasts(t => [...t, { id, text, kind }]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4000);
   }, []);
 
-  const refreshFiles = async () => {
-    if (!user) return;
-    try {
-      const activeFiles = await apiClient.getFiles();
-      setFiles(activeFiles);
-      const trash = await apiClient.getTrashFiles();
-      setTrashFiles(trash);
-      const shared = await apiClient.getSharedFiles();
-      setSharedFiles(shared);
-    } catch (e) {
-      console.error('Eroare la încărcarea fișierelor:', e);
-    }
-  };
+  const refreshUser = useCallback(async () => {
+    try { setUser(await api.me()); } catch { setUser(null); }
+  }, []);
+
+  const refreshFiles = useCallback(async () => {
+    try { setItems(await api.items()); } catch (e) { console.error(e); }
+  }, []);
+
+  const refreshTrash = useCallback(async () => {
+    try { setTrash(await api.trash()); } catch (e) { console.error(e); }
+  }, []);
+
+  const refreshNotifications = useCallback(async () => {
+    try { setNotifications(await api.notifications()); } catch { /* sesiune expirată */ }
+  }, []);
 
   useEffect(() => {
-    if (user) {
-      refreshFiles();
-    }
-  }, [user]);
+    (async () => {
+      await refreshUser();
+      setIsLoading(false);
+    })();
+  }, [refreshUser]);
 
-  const login = (u: User) => {
-    setUser(u);
-  };
+  useEffect(() => {
+    if (!user) return;
+    refreshFiles();
+    refreshNotifications();
+    const t = setInterval(refreshNotifications, 30_000);
+    return () => clearInterval(t);
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const logout = async () => {
-    try {
-      await apiClient.logout();
-    } catch (e) {
-      console.error(e);
-    }
+    try { await api.logout(); } catch { /* ignorat */ }
     setUser(null);
-    setFiles([]);
-    setTrashFiles([]);
-    setSharedFiles([]);
-    setCurrentFolderId(null);
+    setItems([]);
+    setTrash([]);
+    setNotifications([]);
   };
 
-  const uploadFile = async (file: File) => {
-    const uploaded = await apiClient.uploadFile(file, currentFolderId);
-    setFiles(prev => [...prev, uploaded]);
-  };
-
-  const createFolder = async (name: string) => {
-    const folder = await apiClient.createFolder(name, currentFolderId);
-    setFiles(prev => [...prev, folder]);
-  };
-
-  const deleteFile = async (fileItem: FileItem) => {
-    await apiClient.moveToTrash(fileItem);
-    setFiles(prev => prev.filter(f => f.id !== fileItem.id));
-    setTrashFiles(prev => [...prev, { ...fileItem, updatedAt: new Date().toLocaleDateString('ro-RO') }]);
-    setSharedFiles(prev => prev.filter(s => s.id !== fileItem.id));
-  };
-
-  const restoreFile = async (id: string) => {
-    await apiClient.restoreFromTrash(id);
-    const restored = trashFiles.find(t => t.id === id);
-    setTrashFiles(prev => prev.filter(t => t.id !== id));
-    if (restored) {
-      setFiles(prev => [...prev, restored]);
+  // execută o acțiune cu mesaj de succes / eroare afișat ca toast
+  const run = async (fn: () => Promise<unknown>, success?: string) => {
+    try {
+      await fn();
+      if (success) notify(success);
+      return true;
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Eroare', 'error');
+      return false;
     }
   };
 
-  const permanentDeleteFile = async (id: string) => {
-    await apiClient.permanentDelete(id);
-    setTrashFiles(prev => prev.filter(t => t.id !== id));
+  const uploadFiles = async (files: File[], folderId: number | null) => {
+    for (const file of files) {
+      const id = seq++;
+      setUploads(u => [...u, { id, name: file.name, progress: 0, status: 'uploading' }]);
+      try {
+        await api.upload(file, folderId, pct =>
+          setUploads(u => u.map(x => (x.id === id ? { ...x, progress: pct } : x))));
+        setUploads(u => u.map(x => (x.id === id ? { ...x, progress: 100, status: 'done' } : x)));
+        setTimeout(() => setUploads(u => u.filter(x => x.id !== id)), 3000);
+      } catch (e) {
+        setUploads(u => u.map(x => (x.id === id ? { ...x, status: 'error', error: e instanceof Error ? e.message : 'Eroare' } : x)));
+      }
+    }
+    await Promise.all([refreshFiles(), refreshUser(), refreshNotifications()]);
   };
 
-  const moveFile = async (fileId: string, folderId: string | null) => {
-    await apiClient.moveFileToFolder(fileId, folderId);
-    setFiles(prev => prev.map(f => f.id === fileId ? { ...f, parentId: folderId } : f));
-  };
+  const dismissUpload = (id: number) => setUploads(u => u.filter(x => x.id !== id));
 
-  const shareFile = async (file: FileItem, email: string) => {
-    const item = await apiClient.shareFile(file, email);
-    setSharedFiles(prev => [...prev, item]);
-  };
-
-  const unshareFile = async (fileId: string) => {
-    await apiClient.unshareFile(fileId);
-    setSharedFiles(prev => prev.filter(s => s.id !== fileId));
-  };
+  const unread = notifications.filter(n => !n.read).length;
 
   return (
-    <AppContext.Provider
-      value={{
-        user,
-        files,
-        trashFiles,
-        sharedFiles,
-        currentFolderId,
-        setCurrentFolderId,
-        isLoading,
-        login,
-        logout,
-        refreshFiles,
-        uploadFile,
-        createFolder,
-        deleteFile,
-        restoreFile,
-        permanentDeleteFile,
-        moveFile,
-        shareFile,
-        unshareFile,
-      }}
-    >
+    <AppContext.Provider value={{
+      user, isLoading, items, trash, notifications, unread, toasts, uploads, darkMode, setDarkMode,
+      setUser, refreshUser, refreshFiles, refreshTrash, refreshNotifications, logout, notify, uploadFiles,
+      dismissUpload, run,
+    }}>
       {children}
     </AppContext.Provider>
   );
-};
+}
 
-export const useApp = () => {
-  const context = useContext(AppContext);
-  if (!context) throw new Error('useApp trebuie folosit în interiorul AppProvider');
-  return context;
-};
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp trebuie folosit în interiorul AppProvider');
+  return ctx;
+}

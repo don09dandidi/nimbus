@@ -5,4 +5,6 @@
 data
 backend/data
 backend/public
+docs
 *.tar
+*.zip

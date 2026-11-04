@@ -19,6 +19,11 @@ spec:
       labels:
         app: cloudestorage
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000          # volumul de date devine scriibil de utilizatorul neprivilegiat
       containers:
         - name: cloudestorage
           image: cloudestorage:latest
@@ -28,9 +33,16 @@ spec:
           envFrom:
             - configMapRef:
                 name: cloudestorage-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           volumeMounts:
             - name: data
               mountPath: /app/data
+            - name: tmp
+              mountPath: /tmp      # Jetty scrie aici părțile multipart la upload
           resources:
             requests:
               cpu: "100m"
@@ -51,6 +63,8 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 20
       volumes:
+        - name: tmp
+          emptyDir: {}
         - name: data
           persistentVolumeClaim:
             claimName: cloudestorage-data

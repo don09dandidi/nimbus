@@ -5,9 +5,11 @@ metadata:
   namespace: cloudestorage
 data:
   PORT: "7070"
-  # true în producție (traficul intră prin TLS la un reverse proxy/ingress);
-  # dacă testezi temporar fără TLS în fața clusterului, pune "false" aici
+  DATA_DIR: "/app/data"
+  # "true" când accesul e prin HTTPS (ex. `tailscale serve`, vezi DEPLOY.md);
+  # "false" doar pentru test pe http://<ip>:30070 (browserul nu trimite cookie-uri Secure pe http)
   COOKIE_SECURE: "true"
-  # frontend-ul e servit de același backend (același origin), deci această
-  # valoare contează doar dacă rulezi frontend-ul separat, în development
-  FRONTEND_ORIGIN: "http://localhost:5173"
+  # "true" doar dacă aplicația e în spatele unui reverse proxy de încredere care setează X-Forwarded-For
+  TRUST_PROXY: "true"
+  MAX_UPLOAD_MB: "50"
+  STORAGE_LIMIT_MB: "10240"

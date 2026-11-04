@@ -2,116 +2,89 @@ package com.cloudestorage.repository;
 
 import com.cloudestorage.model.FileRecord;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 public class FileRepository {
 
-    public FileRecord save(FileRecord file) {
-        String sql = "INSERT INTO file_records (owner_id, original_filename, stored_filename, file_size, content_type, uploaded_at) VALUES (?, ?, ?, ?, ?, ?)";
+    private static final String COLS =
+            "id, owner_id, original_filename, stored_filename, file_size, content_type, uploaded_at, deleted_at, folder_id";
 
-        try (Connection conn = Database.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-
-            stmt.setLong(1, file.getOwnerId());
-            stmt.setString(2, file.getOriginalFilename());
-            stmt.setString(3, file.getStoredFilename());
-            stmt.setLong(4, file.getFileSize());
-            stmt.setString(5, file.getContentType());
-            stmt.setString(6, file.getUploadedAt().toString());
-
-            stmt.executeUpdate();
-
-            try (ResultSet keys = stmt.getGeneratedKeys()) {
-                if (keys.next()) {
-                    return new FileRecord(keys.getLong(1), file.getOwnerId(), file.getOriginalFilename(),
-                            file.getStoredFilename(), file.getFileSize(), file.getContentType(),
-                            file.getUploadedAt(), null);
-                }
-            }
-            return file;
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Eroare la salvarea fișierului: " + e.getMessage(), e);
-        }
+    private static FileRecord map(ResultSet rs) throws SQLException {
+        long folder = rs.getLong("folder_id");
+        Long folderId = rs.wasNull() ? null : folder;
+        return new FileRecord(
+                rs.getLong("id"), rs.getLong("owner_id"), rs.getString("original_filename"),
+                rs.getString("stored_filename"), rs.getLong("file_size"), rs.getString("content_type"),
+                Db.dt(rs, "uploaded_at"), Db.dt(rs, "deleted_at"), folderId);
     }
 
+    public FileRecord save(FileRecord f) {
+        long id = Db.insert(
+                "INSERT INTO file_records (owner_id, original_filename, stored_filename, file_size, content_type, uploaded_at, folder_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                f.getOwnerId(), f.getOriginalFilename(), f.getStoredFilename(), f.getFileSize(),
+                f.getContentType(), f.getUploadedAt(), f.getFolderId());
+        return new FileRecord(id, f.getOwnerId(), f.getOriginalFilename(), f.getStoredFilename(),
+                f.getFileSize(), f.getContentType(), f.getUploadedAt(), null, f.getFolderId());
+    }
+
+    // doar fișiere ne-șterse (coșul se citește cu findById(id, true) / findTrashByOwner)
     public FileRecord findById(long id) {
-        String sql = "SELECT id, owner_id, original_filename, stored_filename, file_size, content_type, uploaded_at, deleted_at " +
-                "FROM file_records WHERE id = ? AND deleted_at IS NULL";
+        return Db.queryOne("SELECT " + COLS + " FROM file_records WHERE id = ? AND deleted_at IS NULL", FileRepository::map, id);
+    }
 
-        try (Connection conn = Database.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setLong(1, id);
-
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return mapRow(rs);
-                }
-            }
-            return null;
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Eroare la căutarea fișierului: " + e.getMessage(), e);
-        }
+    public FileRecord findByIdIncludingDeleted(long id) {
+        return Db.queryOne("SELECT " + COLS + " FROM file_records WHERE id = ?", FileRepository::map, id);
     }
 
     public List<FileRecord> findByOwner(long ownerId) {
-        String sql = "SELECT id, owner_id, original_filename, stored_filename, file_size, content_type, uploaded_at, deleted_at " +
-                "FROM file_records WHERE owner_id = ? AND deleted_at IS NULL ORDER BY uploaded_at DESC";
+        return Db.query("SELECT " + COLS + " FROM file_records WHERE owner_id = ? AND deleted_at IS NULL ORDER BY uploaded_at DESC",
+                FileRepository::map, ownerId);
+    }
 
-        List<FileRecord> results = new ArrayList<>();
+    public List<FileRecord> findTrashByOwner(long ownerId) {
+        return Db.query("SELECT " + COLS + " FROM file_records WHERE owner_id = ? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC",
+                FileRepository::map, ownerId);
+    }
 
-        try (Connection conn = Database.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setLong(1, ownerId);
-
-            try (ResultSet rs = stmt.executeQuery()) {
-                while (rs.next()) {
-                    results.add(mapRow(rs));
-                }
-            }
-            return results;
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Eroare la listarea fișierelor: " + e.getMessage(), e);
-        }
+    public List<FileRecord> findByFolder(long folderId) {
+        return Db.query("SELECT " + COLS + " FROM file_records WHERE folder_id = ?", FileRepository::map, folderId);
     }
 
     public void softDelete(long id) {
-        String sql = "UPDATE file_records SET deleted_at = ? WHERE id = ?";
-
-        try (Connection conn = Database.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setString(1, LocalDateTime.now().toString());
-            stmt.setLong(2, id);
-            stmt.executeUpdate();
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Eroare la ștergerea fișierului: " + e.getMessage(), e);
-        }
+        Db.update("UPDATE file_records SET deleted_at = ? WHERE id = ?", LocalDateTime.now(), id);
     }
 
-    private FileRecord mapRow(ResultSet rs) throws SQLException {
-        String deletedAtStr = rs.getString("deleted_at");
-        return new FileRecord(
-                rs.getLong("id"),
-                rs.getLong("owner_id"),
-                rs.getString("original_filename"),
-                rs.getString("stored_filename"),
-                rs.getLong("file_size"),
-                rs.getString("content_type"),
-                LocalDateTime.parse(rs.getString("uploaded_at")),
-                deletedAtStr == null ? null : LocalDateTime.parse(deletedAtStr)
-        );
+    public void restore(long id, Long newFolderId) {
+        Db.update("UPDATE file_records SET deleted_at = NULL, folder_id = ? WHERE id = ?", newFolderId, id);
+    }
+
+    public void moveToFolder(long id, Long folderId) {
+        Db.update("UPDATE file_records SET folder_id = ? WHERE id = ?", folderId, id);
+    }
+
+    public void rename(long id, String newName) {
+        Db.update("UPDATE file_records SET original_filename = ? WHERE id = ?", newName, id);
+    }
+
+    // actualizează starea "curentă" a fișierului la o versiune nouă
+    public void updateCurrentContent(long id, String storedFilename, long size, String contentType) {
+        Db.update("UPDATE file_records SET stored_filename = ?, file_size = ?, content_type = ?, uploaded_at = ? WHERE id = ?",
+                storedFilename, size, contentType, LocalDateTime.now(), id);
+    }
+
+    public void deleteRow(long id) {
+        Db.update("DELETE FROM file_records WHERE id = ?", id);
+    }
+
+    // spațiul ocupat = suma tuturor versiunilor stocate + fișierele vechi fără rând de versiune (coșul inclus: încă e pe disc)
+    public long storageUsedByOwner(long ownerId) {
+        return Db.scalarLong(
+                "SELECT COALESCE((SELECT SUM(v.file_size) FROM file_versions v JOIN file_records f ON f.id = v.file_id WHERE f.owner_id = ?), 0)"
+                        + " + COALESCE((SELECT SUM(f.file_size) FROM file_records f WHERE f.owner_id = ?"
+                        + " AND NOT EXISTS (SELECT 1 FROM file_versions v WHERE v.file_id = f.id)), 0)",
+                ownerId, ownerId);
     }
 }

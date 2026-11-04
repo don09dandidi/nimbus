@@ -6,17 +6,21 @@ frontend/node_modules/
 frontend/dist/
 backend/public/
 
-# runtime data — nu se comite niciodată (DB, chei de criptare, fișiere userilor)
+# date de rulare — nu se comit NICIODATĂ (bază de date, cheia master AES, fișiere criptate, log-uri)
 data/
 backend/data/
+*.sqlite
+*.key
+security.log
 
-# IDE
+# IDE / OS
 .idea/
 *.iml
 .vscode/
-
-# OS
 .DS_Store
 
-# Docker build artifacts locale
+# artefacte locale
 *.tar
+*.zip
+*.patch
+__pycache__/

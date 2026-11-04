@@ -1,190 +1,116 @@
-import React from 'react';
-import { HardDrive, FileText, Image, Video, Music, File, ArrowUpRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
+import { HardDrive, Files, Folder, Share2, Trash2, ArrowUpRight, File } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { api } from '../lib/apiClient';
+import type { Stats } from '../lib/types';
+import { formatDateTime, formatSize } from '../lib/utils';
 
-export const Dashboard: React.FC = () => {
-  const { files } = useApp();
+const COLORS = ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#64748b'];
+
+export function Dashboard() {
+  const [stats, setStats] = useState<Stats | null>(null);
   const navigate = useNavigate();
 
-  const totalSizeBytes = files.reduce((acc, f) => acc + (f.size || 0), 0);
-  const usedMB = totalSizeBytes / (1024 * 1024);
-  const limitGB = 10;
-  const limitMB = limitGB * 1024;
-  const usedPercentage = Math.min((usedMB / limitMB) * 100, 100);
+  useEffect(() => { api.stats().then(setStats).catch(() => {}); }, []);
 
-  const categories = files.reduce((acc, f) => {
-    const name = f.name.toLowerCase();
-    const size = f.size || 0;
-    if (name.match(/\.(jpg|jpeg|png|gif|svg|webp)$/)) acc.images += size;
-    else if (name.match(/\.(pdf|doc|docx|txt|rtf|odt)$/)) acc.documents += size;
-    else if (name.match(/\.(mp4|mkv|mov|avi|webm)$/)) acc.videos += size;
-    else if (name.match(/\.(mp3|wav|ogg|flac|m4a)$/)) acc.audio += size;
-    else acc.other += size;
-    return acc;
-  }, { images: 0, documents: 0, videos: 0, audio: 0, other: 0 });
+  if (!stats) {
+    return <div className="flex justify-center p-16"><div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" /></div>;
+  }
 
-  const formatSize = (bytes: number) => {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-  };
-
-  const getPercentOfTotal = (size: number) => {
-    if (totalSizeBytes === 0) return 0;
-    return Math.round((size / totalSizeBytes) * 100);
-  };
-
-  const getFileIcon = (name: string) => {
-    const n = name.toLowerCase();
-    if (n.match(/\.(jpg|jpeg|png|gif|svg|webp)$/)) return <Image size={18} className="text-blue-500" />;
-    if (n.match(/\.(pdf|doc|docx|txt)$/)) return <FileText size={18} className="text-emerald-500" />;
-    if (n.match(/\.(mp4|mkv|mov)$/)) return <Video size={18} className="text-purple-500" />;
-    if (n.match(/\.(mp3|wav)$/)) return <Music size={18} className="text-amber-500" />;
-    return <File size={18} className="text-slate-400" />;
-  };
+  const pct = Math.min((stats.storageUsed / stats.storageLimit) * 100, 100);
+  const daily = stats.dailyUploads.map(d => ({ ...d, label: new Date(d.date).toLocaleDateString('ro-RO', { day: '2-digit', month: '2-digit' }) }));
+  const tiles = [
+    { label: 'Fișiere', value: stats.fileCount, icon: Files, to: '/files' },
+    { label: 'Foldere', value: stats.folderCount, icon: Folder, to: '/files' },
+    { label: 'Partajate (de mine / cu mine)', value: `${stats.sharedByMe} / ${stats.sharedWithMe}`, icon: Share2, to: '/shared' },
+    { label: 'În coș', value: stats.trashCount, icon: Trash2, to: '/trash' },
+  ];
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       <div>
-        <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Dashboard</h1>
-        <p className="text-sm text-slate-500 mt-1">Overview of your cloud storage</p>
+        <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Tablou de bord</h1>
+        <p className="text-sm text-slate-500 mt-1">Statistici reale despre stocarea ta</p>
       </div>
 
-      {/* Carduri de stocare originale din design */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {tiles.map(t => (
+          <button key={t.label} onClick={() => navigate(t.to)} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-left hover:border-blue-200 transition cursor-pointer">
+            <t.icon size={18} className="text-blue-600 mb-3" />
+            <p className="text-2xl font-extrabold text-slate-800">{t.value}</p>
+            <p className="text-xs text-slate-400 mt-1">{t.label}</p>
+          </button>
+        ))}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Total Capacity Bar Card */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold uppercase tracking-wider mb-3">
-              <div className="p-1.5 bg-blue-50 text-blue-600 rounded-lg">
-                <HardDrive size={16} />
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold uppercase tracking-wider mb-3">
+            <HardDrive size={16} className="text-blue-600" /> Stocare
+          </div>
+          <span className="text-3xl font-extrabold text-slate-800">{formatSize(stats.storageUsed)}</span>
+          <span className="text-sm text-slate-400 font-medium ml-2">din {formatSize(stats.storageLimit)}</span>
+          <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden mt-5">
+            <div className={`h-full rounded-full ${pct >= 90 ? 'bg-red-500' : 'bg-blue-600'}`} style={{ width: `${Math.max(pct, stats.storageUsed ? 1 : 0)}%` }} />
+          </div>
+          <p className="text-xs text-slate-400 mt-3">Include toate versiunile păstrate și fișierele din coș.</p>
+
+          <h2 className="text-sm font-bold text-slate-800 mt-6 mb-2">După tip</h2>
+          {stats.byType.length === 0 ? <p className="text-xs text-slate-400">Niciun fișier încă.</p> : (
+            <div className="flex items-center gap-4">
+              <PieChart width={128} height={128}>
+                <Pie data={stats.byType} dataKey="bytes" nameKey="type" cx="50%" cy="50%" innerRadius={34} outerRadius={60}
+                  paddingAngle={2} stroke="none" isAnimationActive={false}>
+                  {stats.byType.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                </Pie>
+              </PieChart>
+              <div className="space-y-1.5 text-xs flex-1">
+                {stats.byType.map((t, i) => (
+                  <div key={t.type} className="flex justify-between">
+                    <span className="flex items-center gap-2 text-slate-600"><span className="w-2.5 h-2.5 rounded-full" style={{ background: COLORS[i % COLORS.length] }} />{t.type} ({t.count})</span>
+                    <span className="font-semibold text-slate-800">{formatSize(t.bytes)}</span>
+                  </div>
+                ))}
               </div>
-              Storage
             </div>
-            <p className="text-xs text-slate-400">Total capacity</p>
-            <div className="mt-2">
-              <span className="text-3xl font-extrabold text-slate-800">
-                {usedMB < 1 ? `${(usedMB * 1024).toFixed(1)} KB` : `${usedMB.toFixed(1)} MB`}
-              </span>
-              <span className="text-sm text-slate-400 font-medium ml-2">of {limitGB} GB used</span>
-            </div>
-
-            <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden mt-6">
-              <div
-                className="h-full bg-blue-600 rounded-full transition-all duration-500"
-                style={{ width: `${Math.max(usedPercentage, files.length > 0 ? 1 : 0)}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-between items-center text-xs text-slate-400 mt-8 pt-4 border-t border-slate-100">
-            <span>{usedMB < 1 ? `${(usedMB * 1024).toFixed(1)} KB` : `${usedMB.toFixed(1)} MB`} used</span>
-            <span>{(limitGB - (usedMB / 1024)).toFixed(2)} GB available</span>
-          </div>
+          )}
         </div>
 
-        {/* Storage by Type (Grafic + Legendă) */}
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-          <h2 className="text-sm font-bold text-slate-800 mb-4">Storage by type</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-6">
-            {/* Donut Chart SVG nativ cu date reale */}
-            <div className="relative flex items-center justify-center">
-              <svg viewBox="0 0 36 36" className="w-32 h-32 transform -rotate-90">
-                <path
-                  className="text-slate-100"
-                  strokeWidth="3.8"
-                  stroke="currentColor"
-                  fill="none"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <path
-                  className="text-blue-500"
-                  strokeDasharray={`${Math.max(getPercentOfTotal(categories.images), files.length > 0 ? 20 : 0)}, 100`}
-                  strokeWidth="3.8"
-                  strokeLinecap="round"
-                  stroke="currentColor"
-                  fill="none"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-              </svg>
-              <div className="absolute text-center">
-                <span className="text-xs font-bold text-slate-800">{files.length}</span>
-                <span className="text-[10px] text-slate-400 block">fișiere</span>
-              </div>
-            </div>
-
-            {/* Legendă cu mărimi reale */}
-            <div className="space-y-2.5 text-xs">
-              <div className="flex justify-between items-center">
-                <span className="flex items-center gap-2 text-slate-600">
-                  <span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Images
-                </span>
-                <span className="font-semibold text-slate-800">{formatSize(categories.images)}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="flex items-center gap-2 text-slate-600">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Documents
-                </span>
-                <span className="font-semibold text-slate-800">{formatSize(categories.documents)}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="flex items-center gap-2 text-slate-600">
-                  <span className="w-2.5 h-2.5 rounded-full bg-purple-500" /> Videos
-                </span>
-                <span className="font-semibold text-slate-800">{formatSize(categories.videos)}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="flex items-center gap-2 text-slate-600">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Audio
-                </span>
-                <span className="font-semibold text-slate-800">{formatSize(categories.audio)}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="flex items-center gap-2 text-slate-600">
-                  <span className="w-2.5 h-2.5 rounded-full bg-slate-400" /> Other
-                </span>
-                <span className="font-semibold text-slate-800">{formatSize(categories.other)}</span>
-              </div>
-            </div>
+          <h2 className="text-sm font-bold text-slate-800 mb-4">Încărcări în ultimele 14 zile</h2>
+          <div className="h-64">
+            <ResponsiveContainer>
+              <BarChart data={daily}>
+                <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={24} />
+                <Tooltip formatter={(v) => [v, 'fișiere']} />
+                <Bar dataKey="count" fill="#2563eb" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
         </div>
       </div>
 
-      {/* Recent Files Table cu fișierele reale */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="p-5 px-6 border-b border-slate-100 flex justify-between items-center">
-          <h2 className="text-sm font-bold text-slate-800">Recent files</h2>
-          <button 
-            onClick={() => navigate('/files')}
-            className="text-xs text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1 cursor-pointer"
-          >
-            Vezi toate <ArrowUpRight size={14} />
-          </button>
+          <h2 className="text-sm font-bold text-slate-800">Fișiere recente</h2>
+          <button onClick={() => navigate('/files')} className="text-xs text-blue-600 font-semibold flex items-center gap-1 cursor-pointer">Vezi toate <ArrowUpRight size={14} /></button>
         </div>
-
-        {files.length === 0 ? (
-          <div className="p-12 text-center text-slate-400 text-sm">
-            Niciun fișier încărcat recent.
-          </div>
+        {stats.recentFiles.length === 0 ? (
+          <div className="p-12 text-center text-slate-400 text-sm">Niciun fișier încărcat încă.</div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {files.slice(0, 5).map((file) => (
-              <div key={file.id} className="p-4 px-6 flex items-center justify-between hover:bg-slate-50/70 transition">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-slate-50 border border-slate-100 rounded-lg">
-                    {getFileIcon(file.name)}
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-slate-800">{file.name}</p>
-                    <p className="text-xs text-slate-400">{file.updatedAt || 'Recent'}</p>
+            {stats.recentFiles.map(f => (
+              <div key={f.id} className="p-4 px-6 flex items-center justify-between">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2 bg-slate-50 border border-slate-100 rounded-lg"><File size={16} className="text-slate-400" /></div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-800 truncate">{f.name}</p>
+                    <p className="text-xs text-slate-400">{formatDateTime(f.uploadedAt)}</p>
                   </div>
                 </div>
-                <div className="text-xs font-semibold text-slate-500">
-                  {formatSize(file.size || 0)}
-                </div>
+                <span className="text-xs font-semibold text-slate-500">{formatSize(f.size)}</span>
               </div>
             ))}
           </div>
@@ -192,6 +118,6 @@ export const Dashboard: React.FC = () => {
       </div>
     </div>
   );
-};
+}
 
 export default Dashboard;

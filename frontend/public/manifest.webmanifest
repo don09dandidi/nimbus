@@ -1,0 +1,10 @@
+{
+  "name": "CloudEStorage",
+  "short_name": "CloudEStorage",
+  "description": "Stocare cloud self-hosted, cu fișiere criptate AES-256",
+  "start_url": "/files",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

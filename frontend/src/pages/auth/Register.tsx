@@ -1,27 +1,31 @@
 import { useState } from 'react';
-import { Mail, Lock, User } from 'lucide-react';
+import { User as UserIcon, Lock } from 'lucide-react';
 import { AuthLayout } from './AuthLayout';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../lib/apiClient';
+import { Field, PrimaryButton } from '../../components/ui/Field';
 
-export function Register({ onNavigateToLogin }: { onNavigateToLogin?: () => void }) {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+export function Register({ onNavigateToLogin }: { onNavigateToLogin: () => void }) {
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login } = useApp();
+  const { setUser } = useApp();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    if (password !== confirm) {
+      setError('Parolele nu coincid');
+      return;
+    }
     setLoading(true);
     try {
-      // backend-ul nu are inca 2FA implementat (etapa 2 din plan) — dupa
-      // register mergem direct la login, nu la pagina mock /2fa
-      const username = email.trim();
-      await api.register(username, password);
-      login(await api.login(username, password));
+      const name = username.trim();
+      await api.register(name, password);
+      const r = await api.login(name, password);
+      if ('user' in r) setUser(r.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Înregistrare eșuată');
     } finally {
@@ -29,61 +33,25 @@ export function Register({ onNavigateToLogin }: { onNavigateToLogin?: () => void
     }
   }
 
-  const inputStyle = {
-    background: 'var(--background)',
-    borderColor: 'var(--border)',
-    color: 'var(--foreground)',
-  };
-
   return (
-    <AuthLayout title="Create your account" subtitle="Start storing files securely in the cloud">
+    <AuthLayout title="Creează un cont" subtitle="Stochează fișiere criptate, în siguranță">
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--foreground)' }}>Full name</label>
-          <div className="relative">
-            <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--muted-foreground)' }} />
-            <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Alex Morgan"
-              className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border outline-none"
-              style={inputStyle}
-              onFocus={e => e.target.style.borderColor = 'var(--primary)'}
-              onBlur={e => e.target.style.borderColor = 'var(--border)'}
-            />
-          </div>
-        </div>
-        <div>
-          <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--foreground)' }}>Email</label>
-          <div className="relative">
-            <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--muted-foreground)' }} />
-            <input type="text" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"
-              className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border outline-none"
-              style={inputStyle}
-              onFocus={e => e.target.style.borderColor = 'var(--primary)'}
-              onBlur={e => e.target.style.borderColor = 'var(--border)'}
-            />
-          </div>
-        </div>
-        <div>
-          <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--foreground)' }}>Password</label>
-          <div className="relative">
-            <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--muted-foreground)' }} />
-            <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Min. 8 characters"
-              className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border outline-none"
-              style={inputStyle}
-              onFocus={e => e.target.style.borderColor = 'var(--primary)'}
-              onBlur={e => e.target.style.borderColor = 'var(--border)'}
-            />
-          </div>
-        </div>
-        {error && (
-          <p className="text-sm" style={{ color: '#DC2626' }}>{error}</p>
-        )}
-        <button type="submit" disabled={loading} className="w-full py-2.5 rounded-lg text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-60 mt-2" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>
-          {loading ? 'Se creează contul...' : 'Create account'}
-        </button>
+        <Field label="Username" icon={<UserIcon size={16} />} autoComplete="username" autoFocus
+          value={username} onChange={e => setUsername(e.target.value)} placeholder="ex. daniel"
+          hint="3–64 caractere: litere, cifre, . _ @ -" />
+        <Field label="Parolă" icon={<Lock size={16} />} type="password" autoComplete="new-password"
+          value={password} onChange={e => setPassword(e.target.value)} placeholder="Minim 8 caractere"
+          hint="Litere + cifre/simboluri; nu poate fi o parolă compromisă și nu poate conține username-ul" />
+        <Field label="Confirmă parola" icon={<Lock size={16} />} type="password" autoComplete="new-password"
+          value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Reintrodu parola" />
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        <PrimaryButton type="submit" disabled={loading || !username || !password} className="w-full">
+          {loading ? 'Se creează contul...' : 'Creează cont'}
+        </PrimaryButton>
       </form>
-      <p className="mt-6 text-center text-sm" style={{ color: 'var(--muted-foreground)' }}>
-        Already have an account?{' '}
-        <button type="button" onClick={onNavigateToLogin} className="font-medium" style={{ color: 'var(--primary)' }}>Sign in</button>
+      <p className="mt-6 text-center text-sm text-slate-500">
+        Ai deja cont?{' '}
+        <button type="button" onClick={onNavigateToLogin} className="font-medium text-blue-600 cursor-pointer">Autentifică-te</button>
       </p>
     </AuthLayout>
   );

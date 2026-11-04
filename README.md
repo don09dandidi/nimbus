@@ -1,60 +1,82 @@
-# ☁️ Nimbus (CloudEStorage)
+# CloudEStorage
 
-> **Proiect PBL — Vectorul de Securitate a Datelor (FAF-242, UTM)**  
-> Platformă cloud privată, securizată end-to-end la nivel de stocare, cu arhitectură distribuită pe un cluster Kubernetes (K3s), interconectată prin Mesh VPN și monitorizată prin SIEM.
+Aplicație de stocare cloud self-hosted (în spiritul Nextcloud), cu **securitatea datelor ca vector central**.
+Proiect PBL — Strunga Daniel-Ioan, FAF-242, UTM FCIM.
 
----
+- **Backend:** Java 17, Javalin 6, SQLite, arhitectură OOP pe straturi (Controller → Service → Repository → Model)
+- **Frontend:** React 19 + TypeScript + Vite + Tailwind 4, servit de același backend (same-origin)
+- **Infrastructură:** Docker multi-stage, Kubernetes (K3s pe HP EliteBook + Sony VAIO, rețea Tailscale)
 
-## 🛠️ Stack Tehnologic
+## Funcționalități
 
-- **Backend:** Java (Javalin), SQLite, BCrypt (hashing parole), AES-256-GCM (criptare fișiere).
-- **Frontend:** React, TypeScript, Vite.
-- **DevOps & Infrastructură:** Docker (Multi-stage build), Kubernetes (K3s), Tailscale Mesh VPN, Wazuh SIEM, Filebeat.
+| Securitate | Utilitate |
+|---|---|
+| Parole BCrypt + politică (lungime, complexitate, listă de parole compromise) | Foldere ierarhice, mutare prin drag & drop |
+| Sesiuni opace, cookie `HttpOnly` + `Secure` + `SameSite=Strict`, expirare 24 h | Upload drag & drop din sistem, cu progres real |
+| **2FA TOTP** (RFC 6238, QR generat local, secret criptat în DB, anti-replay) | Previzualizare imagini / PDF / text |
+| **Rate limiting / lockout** la login, 2FA și parole de link (username + IP) | Sortare și filtrare după tip |
+| Fișiere criptate **AES-256-GCM** înainte de a atinge discul (IV unic per fișier) | Coș de gunoi (restaurare / ștergere definitivă) |
+| Validarea **tipului real** al fișierului (semnătură, nu extensie), blocare executabile | Căutare în nume **și în conținutul** fișierelor text |
+| Control de acces pe fiecare fișier (proprietar / READ / WRITE) | **Versionare** (istoric, descărcare și restaurare versiuni) |
+| Partajare către utilizatori + **link-uri cu expirare, parolă opțională, READ/WRITE** | Comentarii pe fișiere |
+| Notificare la **login de pe dispozitiv nou**; listă și revocare sesiuni active | Notificări (partajări, comentarii, spațiu aproape plin) |
+| Revocare toate sesiunile; la schimbarea parolei celelalte sesiuni sunt închise | Dashboard cu statistici reale (grafice) |
+| Protecție CSRF (verificare `Origin`), CSP, `X-Frame-Options`, `nosniff`, HSTS | Temă dark/light, PWA instalabilă |
+| **Jurnal de securitate JSON** (`data/security.log`) pentru Wazuh SIEM | Client de sincronizare folder local (`tools/cloudsync.py`) |
+| Audit automat de dependențe (OWASP Dependency-Check + `npm audit`, în CI) | Cotă de stocare per utilizator |
+| Container non-root, sistem de fișiere read-only, capabilități eliminate | |
 
----
+Detalii: [docs/PLAN-STATUS.md](docs/PLAN-STATUS.md) (planul inițial ↔ implementare),
+[docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), [docs/API.md](docs/API.md), [docs/WAZUH.md](docs/WAZUH.md).
 
-## 🏗️ Arhitectura Sistemului și Infrastructură
+## Pornire locală (macOS / Linux)
 
-Proiectul folosește o arhitectură distribuită pe mai multe noduri fizice/virtuale, conectate securizat:
-- **HP EliteBook (Windows 10 + WSL2/Ubuntu):** Găzduiește control-plane-ul K3s, baza de date SQLite, volumul criptat pentru stocarea fișierelor și imaginea aplicației (`CloudEStorage.jar`).
-- **Sony VAIO (Ubuntu Linux):** Funcționează ca nod worker K3s și găzduiește serverul **Wazuh SIEM** pentru colectarea și analiza logurilor de securitate.
-- **Tailscale Mesh VPN:** Asigură tunelul privat overlay între nodurile din rețea.
-- **Client Browser:** Rulează interfața React și comunică prin HTTPS cu backend-ul.
+Cerințe: Java 17+, Maven 3.9+, Node 20+.
 
----
+```bash
+# 1. frontend -> build static servit de backend
+cd frontend
+npm ci
+npm run build
+rm -rf ../backend/public && mkdir -p ../backend/public && cp -r dist/* ../backend/public/
 
-## 📋 Cazuri de Utilizare și Funcționalități (Use Cases)
+# 2. backend (rulează și testele unitare)
+cd ../backend
+mvn clean package
+COOKIE_SECURE=false java -jar target/cloudestorage.jar
+```
 
-### 1. 🖥️ Interacțiunea cu Aplicația & Gestionarea Contului
-- **Register Account:** Crearea unui cont nou de utilizator în sistem cu hashing de parolă. *(Implementat)*
-- **Log In / Log Out:** Autentificare în interfața web și închiderea sesiunii curente. *(Implementat)*
-- **Log Out All Devices:** Revocarea globală a tuturor sesiunilor active din motive de securitate. *(Implementat)*
-- **Navigare și Dashboard:** Accesarea panoului principal de control pentru gestionarea resurselor proprii. *(Implementat)*
+Deschide **http://localhost:7070** (nu portul vite). `COOKIE_SECURE=false` e necesar doar pe `http`;
+în producție accesul e prin HTTPS (vezi [DEPLOY.md](DEPLOY.md)).
 
-### 2. 📁 Gestionarea Fișierelor (Interacțiune & CRUD)
-- **Upload File:** Încărcarea fișierelor din browser direct în cloud-ul privat. *(Implementat)*
-- **List / Sort / Filter Files:** Interacțiunea cu tabelul de fișiere din interfață — listare, sortare după criterii și filtrare rapidă. *(Implementat)*
-- **Download File:** Descărcarea fișierelor stocate înapoi pe dispozitivul utilizatorului. *(Implementat)*
-- **Delete / Restore File:** Ștergerea logică (*soft delete*) a fișierelor din interfață și opțiunea de restaurare. *(Implementat în backend / În curs de integrare UI)*
+Datele de rulare stau în `backend/data/` (baza SQLite, `master.key`, fișierele criptate, `security.log`)
+și **nu se comit niciodată** (vezi `.gitignore`). Pierderea `master.key` = fișierele nu mai pot fi decriptate.
 
-### 3. 🔒 Securitate Avansată și Criptare (Backend & End-to-End)
-- **Password Hashing:** Securizarea parolelor utilizatorilor folosind algoritmul **BCrypt**. *(Implementat)*
-- **Encryption / Decryption (AES-256-GCM):** Criptarea automată a fișierelor la upload și decriptarea on-the-fly la download. *(Implementat)*
-- **Sesiuni Sigure:** Utilizarea cookie-urilor de sesiune cu flag-urile `HttpOnly`, `Secure` și `SameSite=Strict`. *(Implementat)*
-- **2FA (Autentificare în doi pași):** Flux suplimentar de verificare a identității. *(Mockup UI / Etapa următoare)*
+Test end-to-end al API-ului (cu serverul pornit): `./scripts/smoke-test.sh`
 
-### 4. 🔗 Partajare Extinsă (Sharing)
-- **Create Share Link & Set Permissions:** Generare de linkuri unice de partajare cu permisiuni granulare (`READ`/`WRITE`) și parolă opțională. *(Model definit în backend)*
-- **Access Shared File (Guest):** Permiterea oaspeților să acceseze fișiere partajate fără a deține un cont. *(Arhitectură pregătită)*
+Dezvoltare frontend cu hot-reload: `cd frontend && npm run dev` → http://localhost:8443 (vite face proxy pentru `/api` către 7070).
 
----
+## Structură
 
-## 📁 Structura Proiectului
+```
+backend/src/main/java/com/cloudestorage/
+  Main.java          asamblare dependențe, filtre de securitate, pornire server
+  controller/        rute HTTP (Auth, File, Share, Account)
+  service/           logică: autentificare, 2FA, criptare, fișiere, partajare, rate limiting, jurnal
+  repository/        acces SQLite (doar PreparedStatement)
+  model/             User, FileRecord, Folder, FileVersion, Share, ShareLink, Session, Comment, Notification
+backend/src/test/    teste JUnit (TOTP pe vectori RFC 6238, validare fișiere, politică parole, AES-GCM...)
+frontend/src/        pagini React, apiClient, context
+k8s/                 manifeste K3s
+scripts/             smoke-test.sh
+tools/               cloudsync.py
+docs/                documentație
+```
 
-```text
-├── backend/          # Cod sursă Java (Javalin, servicii de criptare, controlere)
-├── frontend/         # Aplicație React / TypeScript (Interfață utilizator)
-├── k8s/              # Manifeste Kubernetes (K3s) pentru deployment distribuit
-├── Dockerfile        # Imagine unică multi-stage (Frontend + Backend)
-├── DEPLOY.md         # Pași exacți pentru build și deploy pe cluster
-└── README.md         # Documentația principală a proiectului
+## Limitări cunoscute (asumate)
+
+- Criptarea folosește o **cheie master pe server** (`data/master.key`), nu e zero-knowledge: protejează
+  împotriva furtului discului / backup-urilor, nu împotriva unui atacator cu control complet asupra serverului.
+- SQLite + stocare locală ⇒ o singură replică (vezi `k8s/03-deployment.yaml`).
+- Starea rate limiter-ului și a challenge-urilor 2FA e în memorie (se resetează la repornire).
+- Fără recuperare parolă prin email (nu există infrastructură de email).
