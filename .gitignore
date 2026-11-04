@@ -24,3 +24,4 @@ security.log
 *.zip
 *.patch
 __pycache__/
+backend/dependency-reduced-pom.xml

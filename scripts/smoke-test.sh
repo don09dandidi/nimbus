@@ -17,7 +17,7 @@ req() { # req <cookiejar> <metodă> <cale> [args curl...] -> scrie corpul în $T
   local jar="$1" m="$2" p="$3"; shift 3
   curl -s -o "$TMP/body" -w "%{http_code}" -b "$jar" -c "$jar" -X "$m" "$BASE$p" "$@"
 }
-json() { req "$1" "$2" "$3" -H "Content-Type: application/json" -d "$4"; }
+json() { local j="$1" m="$2" p="$3" d="$4"; shift 4; req "$j" "$m" "$p" -H "Content-Type: application/json" -d "$d" "$@"; }
 id_of() { sed -n 's/^{"id":\([0-9]*\).*/\1/p' "$TMP/body"; }
 
 echo "== Nimbus smoke test pe $BASE"
