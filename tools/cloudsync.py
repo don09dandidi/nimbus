@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-cloudsync — client minimal de sincronizare (folder local -> CloudEStorage).
+cloudsync — client minimal de sincronizare (folder local -> Nimbus).
 
 Urmărește un folder local și încarcă automat fișierele noi; un fișier modificat
 devine o VERSIUNE NOUĂ a aceluiași fișier de pe server (istoricul se păstrează).
@@ -67,7 +67,7 @@ def ensure_folder(client, name):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Sincronizare folder local -> CloudEStorage")
+    ap = argparse.ArgumentParser(description="Sincronizare folder local -> Nimbus")
     ap.add_argument("--server", required=True)
     ap.add_argument("--user", required=True)
     ap.add_argument("--folder", required=True, help="folderul local urmărit")

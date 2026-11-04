@@ -21,7 +21,7 @@ WORKDIR /app
 RUN addgroup -S -g 1000 app && adduser -S -u 1000 -G app app \
     && mkdir -p /app/data && chown app:app /app/data
 
-COPY --from=backend-build /app/backend/target/cloudestorage.jar ./cloudestorage.jar
+COPY --from=backend-build /app/backend/target/nimbus.jar ./nimbus.jar
 COPY --from=frontend-build /app/frontend/dist ./public
 
 # date persistente (SQLite, cheia AES, fișierele criptate, security.log) — volum în K8s
@@ -33,4 +33,4 @@ ENV PORT=7070 \
 EXPOSE 7070
 USER app
 
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "cloudestorage.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "nimbus.jar"]

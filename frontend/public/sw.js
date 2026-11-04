@@ -1,6 +1,6 @@
 // Service worker minimal (PWA): pune în cache doar shell-ul static al aplicației.
 // Cererile /api/* (date private, sesiune) NU sunt niciodată puse în cache.
-const CACHE = 'cloudestorage-shell-v1';
+const CACHE = 'nimbus-shell-v1';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/icon.svg', '/manifest.webmanifest'])));

@@ -78,7 +78,7 @@ export function AppLayout({ activeTab, children }: { activeTab: Tab; children: R
             <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-blue-500/20">
               <Cloud size={18} />
             </div>
-            <span className="font-bold text-lg text-slate-800 tracking-tight">CloudEStorage</span>
+            <span className="font-bold text-lg text-slate-800 tracking-tight">Nimbus</span>
           </div>
           <nav className="px-3 space-y-1">
             {navItems.map(item => {

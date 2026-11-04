@@ -41,7 +41,7 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const THEME_KEY = 'cloudestorage-theme';
+const THEME_KEY = 'nimbus-theme';
 
 function readTheme(): boolean {
   try {

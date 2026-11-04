@@ -4,8 +4,8 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.cloudestorage</groupId>
-    <artifactId>cloudestorage</artifactId>
+    <groupId>com.nimbus</groupId>
+    <artifactId>nimbus</artifactId>
     <version>1.0-SNAPSHOT</version>
     <packaging>jar</packaging>
 
@@ -51,7 +51,7 @@
     </dependencies>
 
     <build>
-        <finalName>cloudestorage</finalName>
+        <finalName>nimbus</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -60,7 +60,7 @@
                 <configuration>
                     <!-- testele scriu cheia/fișierele în target/, nu în data/ de dezvoltare -->
                     <systemPropertyVariables>
-                        <cloudestorage.dataDir>${project.build.directory}/test-data</cloudestorage.dataDir>
+                        <nimbus.dataDir>${project.build.directory}/test-data</nimbus.dataDir>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
@@ -75,7 +75,7 @@
                         <configuration>
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>com.cloudestorage.Main</mainClass>
+                                    <mainClass>com.nimbus.Main</mainClass>
                                 </transformer>
                             </transformers>
                         </configuration>

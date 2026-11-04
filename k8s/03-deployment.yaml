@@ -5,19 +5,19 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: cloudestorage
-  namespace: cloudestorage
+  name: nimbus
+  namespace: nimbus
 spec:
   replicas: 1
   strategy:
     type: Recreate   # esențial cu RWO — evită două pod-uri care ating simultan același volum
   selector:
     matchLabels:
-      app: cloudestorage
+      app: nimbus
   template:
     metadata:
       labels:
-        app: cloudestorage
+        app: nimbus
     spec:
       securityContext:
         runAsNonRoot: true
@@ -25,14 +25,14 @@ spec:
         runAsGroup: 1000
         fsGroup: 1000          # volumul de date devine scriibil de utilizatorul neprivilegiat
       containers:
-        - name: cloudestorage
-          image: cloudestorage:latest
+        - name: nimbus
+          image: nimbus:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 7070
           envFrom:
             - configMapRef:
-                name: cloudestorage-config
+                name: nimbus-config
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -67,4 +67,4 @@ spec:
           emptyDir: {}
         - name: data
           persistentVolumeClaim:
-            claimName: cloudestorage-data
+            claimName: nimbus-data

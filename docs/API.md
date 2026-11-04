@@ -1,4 +1,4 @@
-# API CloudEStorage
+# API Nimbus
 
 Toate răspunsurile sunt JSON; erorile au forma `{"error": "mesaj"}`. Autentificarea se face prin cookie-ul
 `session` (HttpOnly). Cererile care modifică starea și trimit header-ul `Origin` trebuie să vină de pe același origin.

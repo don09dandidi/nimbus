@@ -1,6 +1,6 @@
 {
-  "name": "CloudEStorage",
-  "short_name": "CloudEStorage",
+  "name": "Nimbus",
+  "short_name": "Nimbus",
   "description": "Stocare cloud self-hosted, cu fișiere criptate AES-256",
   "start_url": "/files",
   "display": "standalone",

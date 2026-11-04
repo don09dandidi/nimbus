@@ -69,7 +69,7 @@ export function Login({ onNavigateToRegister }: { onNavigateToRegister: () => vo
   }
 
   return (
-    <AuthLayout title="Bine ai revenit" subtitle="Autentifică-te în contul tău CloudEStorage">
+    <AuthLayout title="Bine ai revenit" subtitle="Autentifică-te în contul tău Nimbus">
       <form onSubmit={handleLogin} className="space-y-4">
         <Field label="Username" icon={<UserIcon size={16} />} autoComplete="username" autoFocus
           value={username} onChange={e => setUsername(e.target.value)} placeholder="ex. daniel" />

@@ -1,4 +1,4 @@
-# CloudEStorage
+# Nimbus
 
 Aplicație de stocare cloud self-hosted (în spiritul Nextcloud), cu **securitatea datelor ca vector central**.
 Proiect PBL — Strunga Daniel-Ioan, FAF-242, UTM FCIM.
@@ -43,7 +43,7 @@ rm -rf ../backend/public && mkdir -p ../backend/public && cp -r dist/* ../backen
 # 2. backend (rulează și testele unitare)
 cd ../backend
 mvn clean package
-COOKIE_SECURE=false java -jar target/cloudestorage.jar
+COOKIE_SECURE=false java -jar target/nimbus.jar
 ```
 
 Deschide **http://localhost:7070** (nu portul vite). `COOKIE_SECURE=false` e necesar doar pe `http`;
@@ -59,7 +59,7 @@ Dezvoltare frontend cu hot-reload: `cd frontend && npm run dev` → http://local
 ## Structură
 
 ```
-backend/src/main/java/com/cloudestorage/
+backend/src/main/java/com/nimbus/
   Main.java          asamblare dependențe, filtre de securitate, pornire server
   controller/        rute HTTP (Auth, File, Share, Account)
   service/           logică: autentificare, 2FA, criptare, fișiere, partajare, rate limiting, jurnal

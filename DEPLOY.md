@@ -7,24 +7,24 @@ Vezi README → „Pornire locală”. Rulează `./scripts/smoke-test.sh` — tr
 ## 1. Build imagine Docker (pe HP EliteBook, în WSL2)
 
 ```bash
-docker build -t cloudestorage:latest .
+docker build -t nimbus:latest .
 ```
 Build-ul rulează și testele unitare; dacă un test pică, imaginea nu se construiește.
 
 ## 2. Import în containerd-ul K3s (fără registry)
 
 ```bash
-docker save cloudestorage:latest -o cloudestorage.tar
-sudo k3s ctr images import cloudestorage.tar
-sudo k3s ctr images list | grep cloudestorage
+docker save nimbus:latest -o nimbus.tar
+sudo k3s ctr images import nimbus.tar
+sudo k3s ctr images list | grep nimbus
 ```
 
 ## 3. Aplică manifestele
 
 ```bash
 sudo k3s kubectl apply -f k8s/
-sudo k3s kubectl get pods -n cloudestorage -w
-sudo k3s kubectl logs -n cloudestorage -l app=cloudestorage --follow
+sudo k3s kubectl get pods -n nimbus -w
+sudo k3s kubectl logs -n nimbus -l app=nimbus --follow
 ```
 
 ## 4. Acces prin HTTPS (recomandat): `tailscale serve`
@@ -45,18 +45,18 @@ setat de Tailscale — necesar pentru rate limiting și pentru jurnalul de secur
 ### Variantă doar pentru test: http direct pe NodePort
 
 ```bash
-sudo k3s kubectl -n cloudestorage patch configmap cloudestorage-config \
+sudo k3s kubectl -n nimbus patch configmap nimbus-config \
   --type merge -p '{"data":{"COOKIE_SECURE":"false","TRUST_PROXY":"false"}}'
-sudo k3s kubectl -n cloudestorage rollout restart deployment/cloudestorage
+sudo k3s kubectl -n nimbus rollout restart deployment/nimbus
 ```
 Apoi `http://<IP_TAILSCALE_HP>:30070`. Nu folosi această variantă în prezentare ca „producție”.
 
 ## 5. Redeploy după modificări
 
 ```bash
-docker build -t cloudestorage:latest . && docker save cloudestorage:latest -o cloudestorage.tar
-sudo k3s ctr images import cloudestorage.tar
-sudo k3s kubectl rollout restart deployment/cloudestorage -n cloudestorage
+docker build -t nimbus:latest . && docker save nimbus:latest -o nimbus.tar
+sudo k3s ctr images import nimbus.tar
+sudo k3s kubectl rollout restart deployment/nimbus -n nimbus
 ```
 
 ## 6. Backup
@@ -64,8 +64,8 @@ sudo k3s kubectl rollout restart deployment/cloudestorage -n cloudestorage
 Tot ce contează e în volumul `/app/data` (SQLite + `master.key` + `files/`). Copiază-le **împreună**:
 
 ```bash
-POD=$(sudo k3s kubectl -n cloudestorage get pod -l app=cloudestorage -o name | head -1)
-sudo k3s kubectl -n cloudestorage exec $POD -- tar czf - -C /app data > backup-$(date +%F).tgz
+POD=$(sudo k3s kubectl -n nimbus get pod -l app=nimbus -o name | head -1)
+sudo k3s kubectl -n nimbus exec $POD -- tar czf - -C /app data > backup-$(date +%F).tgz
 ```
 Păstrează backup-ul criptat / offline: conține cheia master.
 

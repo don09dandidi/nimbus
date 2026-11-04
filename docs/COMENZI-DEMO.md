@@ -3,15 +3,15 @@
 ```bash
 # 1. pornire locală (din rădăcina proiectului)
 cd frontend && npm ci && npm run build && rm -rf ../backend/public && mkdir -p ../backend/public && cp -r dist/* ../backend/public/
-cd ../backend && mvn clean package && COOKIE_SECURE=false java -jar target/cloudestorage.jar
+cd ../backend && mvn clean package && COOKIE_SECURE=false java -jar target/nimbus.jar
 # dacă portul e ocupat:  lsof -ti :7070 | xargs kill -9
 
 # 2. test automat end-to-end (alt terminal, din rădăcina proiectului)
 ./scripts/smoke-test.sh
 
 # 3. dovezi în baza de date
-sqlite3 backend/data/cloudestorage.sqlite "SELECT username, substr(password_hash,1,20), two_factor_enabled FROM users;"
-sqlite3 backend/data/cloudestorage.sqlite "SELECT id, original_filename, stored_filename FROM file_records;"
+sqlite3 backend/data/nimbus.sqlite "SELECT username, substr(password_hash,1,20), two_factor_enabled FROM users;"
+sqlite3 backend/data/nimbus.sqlite "SELECT id, original_filename, stored_filename FROM file_records;"
 xxd backend/data/files/$(ls backend/data/files | head -1) | head -3     # conținut criptat, ilizibil
 
 # 4. jurnalul de securitate
@@ -24,7 +24,7 @@ cd backend && mvn test
 ssh home@100.85.237.18
 wsl
 sudo k3s kubectl get nodes
-sudo k3s kubectl get pods -n cloudestorage
+sudo k3s kubectl get pods -n nimbus
 ```
 
 ## Scenariu în browser (≈ 5 minute)

@@ -14,7 +14,7 @@ import { ShareModal } from '../components/files/ShareModal';
 
 type SortKey = 'name' | 'date' | 'size';
 type Filter = 'all' | 'folder' | 'image' | 'pdf' | 'text' | 'other';
-const DRAG_TYPE = 'application/x-cloudestorage-file';
+const DRAG_TYPE = 'application/x-nimbus-file';
 
 export function MyFiles() {
   const { items, uploadFiles, refreshFiles, refreshUser, run } = useApp();

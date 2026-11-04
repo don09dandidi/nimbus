@@ -1,4 +1,4 @@
-# Threat model — CloudEStorage (etapa 3, punctul 15 din plan)
+# Threat model — Nimbus (etapa 3, punctul 15 din plan)
 
 Metodă: STRIDE pe fluxurile principale. Scop: ce atacatori luăm în calcul, pe ce căi pot ataca,
 ce măsuri există în cod și ce risc rămâne asumat.

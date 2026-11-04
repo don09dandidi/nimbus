@@ -5,8 +5,8 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: cloudestorage-data
-  namespace: cloudestorage
+  name: nimbus-data
+  namespace: nimbus
 spec:
   accessModes:
     - ReadWriteOnce

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test end-to-end al API-ului CloudEStorage (rulează pe un server pornit).
+# Test end-to-end al API-ului Nimbus (rulează pe un server pornit).
 #   ./scripts/smoke-test.sh                     # implicit http://localhost:7070
 #   ./scripts/smoke-test.sh https://hp.tail1234.ts.net
 # Pentru http local, serverul trebuie pornit cu COOKIE_SECURE=false.
@@ -20,7 +20,7 @@ req() { # req <cookiejar> <metodă> <cale> [args curl...] -> scrie corpul în $T
 json() { req "$1" "$2" "$3" -H "Content-Type: application/json" -d "$4"; }
 id_of() { sed -n 's/^{"id":\([0-9]*\).*/\1/p' "$TMP/body"; }
 
-echo "== CloudEStorage smoke test pe $BASE"
+echo "== Nimbus smoke test pe $BASE"
 check "health" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/health")"
 
 echo "-- conturi și politica de parole"
@@ -33,14 +33,14 @@ check "login $U1" 200 "$(json $A POST /api/login "{\"username\":\"$U1\",\"passwo
 check "login $U2" 200 "$(json $B POST /api/login "{\"username\":\"$U2\",\"password\":\"$PW\"}")"
 
 echo "-- fișiere, criptare, validare tip"
-printf 'Salut din CloudEStorage %s\n' "$RANDOM" > "$TMP/nota.txt"
+printf 'Salut din Nimbus %s\n' "$RANDOM" > "$TMP/nota.txt"
 check "upload nota.txt" 201 "$(req $A POST /api/files -F "file=@$TMP/nota.txt")"; FID=$(id_of)
 req $A GET "/api/files/$FID" > /dev/null; cmp -s "$TMP/body" "$TMP/nota.txt" && check "download = original (decriptat)" 1 1 || check "download = original" 1 0
 printf 'MZ\x90\x00' > "$TMP/factura.pdf"
 check "executabil deghizat refuzat" 415 "$(req $A POST /api/files -F "file=@$TMP/factura.pdf")"
 printf 'nu sunt png' > "$TMP/poza.png"
 check "extensie falsă refuzată" 415 "$(req $A POST /api/files -F "file=@$TMP/poza.png")"
-check "căutare în conținut" 200 "$(req $A GET '/api/search?q=CloudEStorage')"; grep -q '"match":"content"' "$TMP/body" && check "găsit în conținut" 1 1 || check "găsit în conținut" 1 0
+check "căutare în conținut" 200 "$(req $A GET '/api/search?q=Nimbus')"; grep -q '"match":"content"' "$TMP/body" && check "găsit în conținut" 1 1 || check "găsit în conținut" 1 0
 
 echo "-- foldere, versiuni, coș"
 check "creare folder" 201 "$(json $A POST /api/folders '{"name":"Documente","parentId":null}')"; DID=$(id_of)
