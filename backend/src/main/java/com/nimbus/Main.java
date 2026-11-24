@@ -67,6 +67,8 @@ public class Main {
                 sf.hostedPath = "/";
                 sf.directory = "public";
                 sf.location = Location.EXTERNAL;
+                // altfel manifestul PWA e servit fără Content-Type (alertă ZAP 10019)
+                sf.mimeTypes.add("application/manifest+json", "webmanifest");
             });
             config.spaRoot.addFile("/", "public/index.html", Location.EXTERNAL);
         });
@@ -79,9 +81,12 @@ public class Main {
             ctx.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
             if (!ctx.path().startsWith("/api/")) {
                 ctx.header("Content-Security-Policy",
-                        "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+                        "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
                                 + "script-src 'self'; frame-src 'self'; object-src 'self'; frame-ancestors 'self'; "
                                 + "base-uri 'self'; form-action 'self'");
+            } else {
+                // răspunsurile API sunt JSON: nu au voie să încarce nimic și nu pot fi încadrate (alertă ZAP 10038)
+                ctx.header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
             }
             if (AppConfig.COOKIE_SECURE) {
                 ctx.header("Strict-Transport-Security", "max-age=31536000");
@@ -119,6 +124,12 @@ public class Main {
         // excepțiile proprii Javalin (ex. 413 corp prea mare) își păstrează statusul
         app.exception(HttpResponseException.class, (e, ctx) -> ctx.status(e.getStatus()).json(Http.obj("error", e.getMessage())));
         app.exception(Exception.class, (e, ctx) -> {
+            // multipart malformat (ex. newline în filename, găsit de ZAP) = eroare a clientului, nu 500
+            if (e instanceof IllegalStateException && e.getCause() != null
+                    && e.getCause().getClass().getName().contains("MultiPart")) {
+                ctx.status(HttpStatus.BAD_REQUEST).json(Http.obj("error", "Cerere multipart invalidă"));
+                return;
+            }
             System.err.println("Eroare neprevăzută pe " + ctx.path() + ": " + e);
             e.printStackTrace();
             ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).json(Http.obj("error", "Eroare internă de server"));
