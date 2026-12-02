@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "https://user-vpceh1l0e.tail549618.ts.net/api/$1" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
